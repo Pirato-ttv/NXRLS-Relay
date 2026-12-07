@@ -41,6 +41,9 @@ jobs:
           done
       - uses: softprops/action-gh-release@v2
         with:
+          name: NXRLS Relay ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: dist/*
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -50,13 +53,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: name
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tags="${image}:${GITHUB_REF_NAME}"
+          # "latest" only for final versions, not for betas like v1.0.0-beta
+          if [[ "$GITHUB_REF_NAME" != *-* ]]; then tags="${tags},${image}:latest"; fi
+          echo "tags=${tags}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: VERSION=${{ github.ref_name }}
-          tags: |
-            ${{ steps.name.outputs.image }}:${{ github.ref_name }}
-            ${{ steps.name.outputs.image }}:latest
+          tags: ${{ steps.name.outputs.tags }}

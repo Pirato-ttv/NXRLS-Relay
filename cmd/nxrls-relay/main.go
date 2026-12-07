@@ -24,7 +24,8 @@ import (
 	"github.com/Pirato-ttv/NXRLS-Relay/internal/web"
 )
 
-var version = "dev"
+// version is set at build time (-X main.version=…); this is the fallback
+var version = "1.0.0-beta"
 
 func env(key, def string) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
