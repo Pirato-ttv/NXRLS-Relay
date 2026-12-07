@@ -87,7 +87,7 @@ label { font-size: 13px; color: var(--muted); display: block; margin: 18px 0 6px
 
 .links-box { margin-top: 16px; }
 .links { display: grid; gap: 8px; }
-.link-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) 90px 60px; gap: 12px; align-items: center; font-size: 13px; }
+.link-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) 90px 50px 80px; gap: 12px; align-items: center; font-size: 13px; }
 .link-row .addr { font-family: var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .bar { height: 8px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: linear-gradient(90deg, #12a374, var(--accent)); border-radius: 99px; transition: width .6s; }
@@ -112,7 +112,7 @@ label { font-size: 13px; color: var(--muted); display: block; margin: 18px 0 6px
 @media (max-width: 860px) {
   .metrics { grid-template-columns: repeat(3, 1fr); }
   .url { grid-template-columns: minmax(0, 1fr) auto; } .url .lbl { grid-column: 1 / -1; }
-  .link-row { grid-template-columns: minmax(0, 1fr) 80px 44px; }
+  .link-row { grid-template-columns: minmax(0, 1fr) 80px 40px 70px; }
   .metric .v { font-size: 17px; } .metric { padding: 9px 10px; }
   .card { padding: 16px 14px; } .create { min-width: 0; width: 100%; } .link-row .bar { grid-column: 1 / -1; grid-row: 2; }
   .topbar { padding: 12px 16px; } .wrap { padding: 20px 16px; }

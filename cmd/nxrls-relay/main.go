@@ -99,9 +99,21 @@ func main() {
 		Logger:      log,
 	}, st)
 
+	// RELAY_SRTLA_NAK_HOLD_MS: "auto" (default) measures the delay between
+	// the links, a number fixes the hold time, 0 switches it off
+	var nakHold time.Duration
+	switch v := strings.ToLower(env("RELAY_SRTLA_NAK_HOLD_MS", "auto")); v {
+	case "auto":
+	case "0", "off":
+		nakHold = -1
+	default:
+		nakHold = time.Duration(envInt("RELAY_SRTLA_NAK_HOLD_MS", 0)) * time.Millisecond
+	}
+
 	rc, err := srtla.New(srtla.Config{
 		ListenAddr: fmt.Sprintf(":%d", ports.SRTLA),
 		SRTAddr:    net.JoinHostPort("127.0.0.1", strconv.Itoa(ports.Publish)),
+		NAKHold:    nakHold,
 		Logger:     log,
 	})
 	if err != nil {

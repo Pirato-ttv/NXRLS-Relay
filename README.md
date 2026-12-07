@@ -5,6 +5,7 @@
 Gebaut für IRL- und Außen-Livestreams: Moblin oder BELABOX schicken das Bild über mehrere Mobilfunkverbindungen gleichzeitig, NXRLS Relay setzt es wieder zusammen und gibt es als SRT an OBS, vMix & Co. weiter. Geräte wie Kiloview-Encoder senden direkt per SRT.
 
 - **SRTla-Bonding** für Moblin, BELABOX, IRL Pro. Eigene Neuimplementierung, getestet mit dem Original-Sender von BELABOX.
+- **Laufzeitausgleich:** Langsamere Leitungen (z. B. Mobilfunk neben WLAN) werden nicht mehr durch falsche Verlustmeldungen ausgebremst. Mehr dazu unten.
 - **SRT senden und abspielen** mit getrennten Keys (`live_…` zum Senden, `play_…` zum Abspielen)
 - **Weboberfläche** mit Login. Streams anlegen, Links mit einem Klick kopieren, Live-Werte (Bitrate, RTT, Verluste) und **Auslastung jeder einzelnen Bonding-Verbindung**
 - **Keys verdeckt**, bis du sie aufdeckst, damit sie bei einer Bildschirmfreigabe nicht im Stream landen
@@ -91,6 +92,7 @@ Alle Einstellungen sind Umgebungsvariablen. Bei Docker stehen sie in `.env`.
 | `RELAY_SRT_PUBLISH_PORT` | 4001 | SRT senden |
 | `RELAY_SRT_PLAY_PORT` | 4000 | SRT abspielen |
 | `RELAY_LATENCY_MS` | 0 (= 120 ms) | Mindest-Latenz des Servers. Es gilt der höhere Wert von Sender und Server |
+| `RELAY_SRTLA_NAK_HOLD_MS` | auto | Laufzeitausgleich: `auto` misst ihn selbst, eine Zahl legt ihn fest, `0` schaltet ihn ab |
 | `RELAY_DATA_DIR` | `./data` (Docker: `/data`) | Speicherort für Streams und Passwort |
 | `RELAY_LOG_LEVEL` | info | `debug`, `info`, `warn`, `error` |
 
@@ -115,6 +117,22 @@ Kiloview ─────────── SRT :4001 ─────────
 ```
 
 Der Sender verteilt die Pakete eines SRT-Streams auf mehrere Verbindungen. NXRLS Relay sammelt sie ein, gibt sie als einen Stream an den eingebauten SRT-Server weiter und schickt Bestätigungen über alle Verbindungen zurück. So erkennt der Sender, welche Leitung gerade gut läuft, und verteilt die Last selbst neu. Fällt eine Leitung aus, läuft der Stream über die übrigen weiter. Kommt sie zurück, wird sie automatisch wieder eingebunden.
+
+### Laufzeitausgleich
+
+Die Leitungen eines Senders sind unterschiedlich schnell: Mobilfunk ist oft 30–150 ms langsamer als WLAN. Pakete über die langsame Leitung kommen deshalb nach Paketen mit höherer Nummer an. Ein normaler SRT-Server meldet sie in dem Moment sofort als „verloren“. Moblin und BELABOX werten jede solche Meldung gegen die Leitung, über die das Paket lief. Die langsame Leitung bekommt dadurch immer weniger Daten, bis sie fast nichts mehr trägt (z. B. 99 % WLAN / 1 % Mobilfunk), und der Sender schickt ständig Pakete doppelt.
+
+NXRLS Relay misst laufend, wie weit die Leitungen auseinanderliegen. So lange hält es Verlustmeldungen zurück und streicht alle Pakete heraus, die in der Zwischenzeit doch angekommen sind. Beim Sender kommen nur echte Verluste an.
+
+Im Test mit WLAN und einer 80 ms langsameren Mobilfunk-Leitung mit 2 % Paketverlust:
+
+| | ohne Ausgleich | mit Ausgleich |
+|---|---|---|
+| Verteilung WLAN / Mobilfunk | 94 % / 6 % | 77 % / 23 % |
+| doppelt empfangene Pakete (30 s) | 849 | 83 |
+| fehlende Pakete | 0 | 0 |
+
+Die Oberfläche zeigt pro Leitung an, wie viel später sie ankommt, und oben den aktuellen Ausgleich. **Fehlend** zählt nur Pakete, die nie angekommen sind, auch nicht als Wiederholung. Nur diese verursachen Bildfehler.
 
 **Tipp zur Latenz:** Wenn eine Leitung schlagartig ausfällt, braucht der Sender einen Moment, um verlorene Pakete über die anderen Leitungen neu zu schicken. Eine Latenz von 2000 ms oder mehr im Sender überbrückt das meist ohne sichtbaren Aussetzer.
 

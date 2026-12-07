@@ -222,3 +222,89 @@ func TestLinkTimeout(t *testing.T) {
 		t.Fatal("empty group should be removed")
 	}
 }
+
+func nakPacket(words ...uint32) []byte {
+	b := make([]byte, srtHeaderLen)
+	binary.BigEndian.PutUint16(b, srtCtrlNAK)
+	for _, w := range words {
+		b = binary.BigEndian.AppendUint32(b, w)
+	}
+	return b
+}
+
+func TestFilterNAK(t *testing.T) {
+	got := map[uint32]bool{101: true, 103: true, 104: true}
+	has := func(s uint32) bool { return got[s] }
+
+	// range 100-105, of which 101,103,104 arrived -> 100, 102, 105
+	out, kept, removed := filterNAK(nakPacket(100|1<<31, 105), has)
+	if kept != 3 || removed != 3 {
+		t.Fatalf("kept %d removed %d", kept, removed)
+	}
+	want := nakPacket(100, 102, 105)
+	if string(out) != string(want) {
+		t.Fatalf("got %x want %x", out, want)
+	}
+
+	// everything arrived -> no NAK at all
+	if out, _, _ := filterNAK(nakPacket(103|1<<31, 104), has); out != nil {
+		t.Fatal("NAK with only late packets must be dropped")
+	}
+
+	// nothing arrived -> unchanged
+	p := nakPacket(200|1<<31, 210, 300)
+	if out, _, _ := filterNAK(p, has); string(out) != string(p) {
+		t.Fatal("NAK must stay unchanged")
+	}
+
+	// wrap-around of the sequence space
+	got = map[uint32]bool{seqMask: true}
+	out, _, _ = filterNAK(nakPacket((seqMask-1)|1<<31, 1), func(s uint32) bool { return got[s] })
+	want = nakPacket(seqMask-1, 0|1<<31, 1)
+	if string(out) != string(want) {
+		t.Fatalf("wrap: got %x want %x", out, want)
+	}
+}
+
+func TestNAKHeldAndFiltered(t *testing.T) {
+	srv, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	r, err := New(Config{ListenAddr: "127.0.0.1:0", SRTAddr: srv.LocalAddr().String(), Logger: quietLogger(), NAKHold: 80 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go r.Run(ctx)
+	links := register(t, r, 1)
+
+	links[0].send(srtData(10))
+	buf := make([]byte, 2048)
+	srv.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, from, err := srv.ReadFromUDP(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// server reports 8 and 9 as lost; 9 arrives "late" within the hold time
+	srv.WriteToUDP(nakPacket(8|1<<31, 9), from)
+	time.Sleep(20 * time.Millisecond)
+	links[0].send(srtData(9))
+
+	start := time.Now()
+	for {
+		ans := links[0].recv()
+		if pktType(ans) != srtCtrlNAK {
+			continue // e.g. SRTLA ACK
+		}
+		if time.Since(start) < 40*time.Millisecond {
+			t.Fatal("NAK was not held back")
+		}
+		if want := nakPacket(8); string(ans) != string(want) {
+			t.Fatalf("got %x, want only seq 8", ans)
+		}
+		break
+	}
+}

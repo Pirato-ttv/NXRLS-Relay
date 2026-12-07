@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"math"
 	"net"
 	"net/netip"
 	"sort"
@@ -26,6 +27,11 @@ type Config struct {
 	MaxLinksPerGroup int           // default 16
 	LinkTimeout      time.Duration // default 10s without any packet
 	GroupTimeout     time.Duration // default 10s without any link
+
+	// NAKHold controls how long loss reports of the SRT server are held
+	// back to filter out packets that were only late (see nak.go):
+	// 0 = automatic from the measured link delays, >0 = fixed, <0 = off.
+	NAKHold time.Duration
 
 	Logger *slog.Logger
 }
@@ -58,6 +64,8 @@ type Receiver struct {
 	mu     sync.Mutex
 	groups map[[IDLen]byte]*group
 	links  map[netip.AddrPort]*link
+
+	epoch time.Time
 }
 
 type group struct {
@@ -72,6 +80,28 @@ type group struct {
 	srtPort  uint16
 	closed   bool
 	srtBytes atomic.Uint64
+
+	done chan struct{}
+	naks chan heldNAK
+	recv seqRing
+
+	// written by the read loop only
+	base       uint32
+	baseSet    bool
+	maxSeq     atomic.Uint32
+	haveSeq    atomic.Bool
+	dataPkts   atomic.Uint64
+	autoHoldUs atomic.Int64
+	minDelayUs atomic.Int64
+	nakKept    atomic.Uint64
+	nakRemoved atomic.Uint64
+	missing    atomic.Uint64
+
+	// guarded by Receiver.mu (sweep)
+	checked    uint32
+	checkedSet bool
+	prevPkts   uint64
+	pps        float64
 }
 
 type link struct {
@@ -85,6 +115,13 @@ type link struct {
 
 	// only touched by the read loop
 	ackSeqs []uint32
+	samples int
+	delay   float64 // µs, relative within the group
+	jitter  float64
+
+	lastData atomic.Int64 // unix nano of the last SRT data packet
+	delayUs  atomic.Int64
+	jitterUs atomic.Int64
 
 	// stats sampling, guarded by Receiver.mu
 	prevBytes uint64
@@ -115,6 +152,7 @@ func New(cfg Config) (*Receiver, error) {
 		log:     cfg.Logger.With("component", "srtla"),
 		groups:  make(map[[IDLen]byte]*group),
 		links:   make(map[netip.AddrPort]*link),
+		epoch:   time.Now(),
 	}, nil
 }
 
@@ -189,7 +227,17 @@ func (r *Receiver) handle(b []byte, from netip.AddrPort) {
 
 	g := l.g
 	if isSRTData(b) {
-		l.ackSeqs = append(l.ackSeqs, binary.BigEndian.Uint32(b))
+		seq := binary.BigEndian.Uint32(b)
+		g.recv.add(seq)
+		g.dataPkts.Add(1)
+		if !g.haveSeq.Load() || seqDiff(seq, g.maxSeq.Load()) > 0 {
+			g.maxSeq.Store(seq)
+			g.haveSeq.Store(true)
+		}
+		l.lastData.Store(now.UnixNano())
+		g.trackDelay(l, b, uint32(now.Sub(r.epoch).Microseconds()))
+
+		l.ackSeqs = append(l.ackSeqs, seq)
 		if len(l.ackSeqs) >= ackEvery {
 			r.send(makeAck(l.ackSeqs), from)
 			l.ackSeqs = l.ackSeqs[:0]
@@ -232,6 +280,7 @@ func (r *Receiver) openSRT(g *group) (*net.UDPConn, error) {
 		g.srtPort = uint16(a.Port)
 	}
 	go r.srtReader(g, c)
+	go r.nakReleaser(g)
 	return c, nil
 }
 
@@ -258,6 +307,16 @@ func (r *Receiver) srtReader(g *group, c *net.UDPConn) {
 		b := buf[:n]
 		g.srtBytes.Add(uint64(n))
 		t := pktType(b)
+
+		if t == srtCtrlNAK {
+			if hold := r.holdTime(g); hold > 0 {
+				select {
+				case g.naks <- heldNAK{due: time.Now().Add(hold), pkt: append([]byte(nil), b...)}:
+					continue
+				default: // queue full: send right away
+				}
+			}
+		}
 
 		targets = targets[:0]
 		r.mu.Lock()
@@ -292,7 +351,12 @@ func (r *Receiver) handleReg1(b []byte, from netip.AddrPort) {
 		return
 	}
 
-	g := &group{created: time.Now(), links: make(map[netip.AddrPort]*link)}
+	g := &group{
+		created: time.Now(),
+		links:   make(map[netip.AddrPort]*link),
+		done:    make(chan struct{}),
+		naks:    make(chan heldNAK, 1024),
+	}
 	g.emptyAt = g.created
 	// first half chosen by the sender, second half by us
 	copy(g.id[:IDLen/2], b[2:2+IDLen/2])
@@ -387,6 +451,12 @@ func (r *Receiver) sweep(now time.Time) {
 				r.log.Info("link timed out", "group", shortID(&g.id), "link", a.String(), "links", len(g.links))
 			}
 		}
+		cur := g.dataPkts.Load()
+		g.pps = 0.7*g.pps + 0.3*float64(cur-g.prevPkts)
+		g.prevPkts = cur
+		g.updateHold(now)
+		g.countMissing()
+
 		if len(g.links) == 0 && now.Sub(g.emptyAt) > r.cfg.GroupTimeout {
 			r.closeGroup(g)
 			r.log.Info("group removed", "group", shortID(&g.id))
@@ -396,6 +466,9 @@ func (r *Receiver) sweep(now time.Time) {
 
 // closeGroup removes a group. Caller holds r.mu.
 func (r *Receiver) closeGroup(g *group) {
+	if !g.closed {
+		close(g.done)
+	}
 	g.closed = true
 	for a := range g.links {
 		delete(r.links, a)
@@ -426,7 +499,9 @@ type LinkStats struct {
 	Kbps        float64   `json:"kbps"`
 	Bytes       uint64    `json:"bytes"`
 	Packets     uint64    `json:"packets"`
-	Share       float64   `json:"share"` // part of the group's current throughput, 0..1
+	Share       float64   `json:"share"`     // part of the group's current throughput, 0..1
+	DelayMs     float64   `json:"delay_ms"`  // how much later than the fastest link packets arrive
+	JitterMs    float64   `json:"jitter_ms"` // variation of the delay
 }
 
 // GroupStats describes one bonded sender.
@@ -437,6 +512,10 @@ type GroupStats struct {
 	Kbps        float64     `json:"kbps"`
 	Links       []LinkStats `json:"links"`
 	ActiveLinks int         `json:"active_links"`
+	HoldMs      float64     `json:"nak_hold_ms"`   // current hold time for loss reports
+	NAKKept     uint64      `json:"nak_forwarded"` // reported as lost to the sender
+	NAKRemoved  uint64      `json:"nak_filtered"`  // only late, not reported
+	Missing     uint64      `json:"missing_pkts"`  // never arrived at all
 }
 
 // Stats returns a snapshot of all groups.
@@ -446,10 +525,23 @@ func (r *Receiver) Stats() []GroupStats {
 	defer r.mu.Unlock()
 	out := make([]GroupStats, 0, len(r.groups))
 	for _, g := range r.groups {
-		gs := GroupStats{ID: shortID(&g.id), CreatedAt: g.created, SRTPort: g.srtPort}
+		gs := GroupStats{
+			ID: shortID(&g.id), CreatedAt: g.created, SRTPort: g.srtPort,
+			HoldMs:     float64(r.holdTime(g).Microseconds()) / 1000,
+			NAKKept:    g.nakKept.Load(),
+			NAKRemoved: g.nakRemoved.Load(),
+			Missing:    g.missing.Load(),
+		}
+		minD := g.minDelayUs.Load()
 		for _, l := range g.links {
 			last := now.Sub(time.Unix(0, l.lastSeen.Load())).Milliseconds()
+			var delayMs float64
+			if l.delayUs.Load() != 0 || l.jitterUs.Load() != 0 {
+				delayMs = math.Max(0, float64(l.delayUs.Load()-minD)/1000)
+			}
 			gs.Links = append(gs.Links, LinkStats{
+				DelayMs:     delayMs,
+				JitterMs:    float64(l.jitterUs.Load()) / 1000,
 				Addr:        l.addr.String(),
 				ConnectedAt: l.created,
 				LastSeenMs:  last,

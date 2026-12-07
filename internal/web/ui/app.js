@@ -146,8 +146,13 @@
     const st = live ? live.stats : null;
     setMetric(card, "kbps", st ? fmtKbps(st.kbps) : "–");
     setMetric(card, "rtt", st ? Math.round(st.rtt_ms) + " ms" : "–", st && st.rtt_ms > 500 ? "warn" : "");
-    setMetric(card, "loss", st ? String(st.loss_pkts) : "–", st && st.loss_pkts > 20 ? "warn" : "");
-    setMetric(card, "drop", st ? st.total_drop_pkts.toLocaleString("de-DE") : "–", st && st.drop_pkts > 0 ? "bad" : "");
+    setMetric(card, "retrans", st ? String(st.retrans_pkts) : "–", st && st.retrans_pkts > 50 ? "warn" : "");
+    // packets that never arrived can only be counted for SRTla senders
+    const miss = s.bonding ? s.bonding.missing_pkts : null;
+    if (card.prevMissing == null || !live) card.prevMissing = miss;
+    setMetric(card, "missing", miss == null ? "–" : miss.toLocaleString("de-DE"),
+      miss != null && miss > (card.prevMissing ?? miss) ? "bad" : (miss > 0 ? "warn" : ""));
+    card.prevMissing = miss;
     setMetric(card, "latency", st && st.latency_ms ? st.latency_ms.toLocaleString("de-DE") + " ms" : "–");
     setMetric(card, "players", live ? String(live.players) : "–");
 
@@ -155,14 +160,15 @@
     const links = (s.bonding && s.bonding.links) || [];
     box.hidden = links.length === 0;
     if (links.length) {
-      $("h3", box).textContent = `Bonding-Verbindungen · ${s.bonding.active_links}/${links.length} aktiv · ${fmtKbps(s.bonding.kbps)}`;
+      $("h3", box).textContent = `Bonding-Verbindungen · ${s.bonding.active_links}/${links.length} aktiv · ${fmtKbps(s.bonding.kbps)} · Laufzeitausgleich ${Math.round(s.bonding.nak_hold_ms)} ms`;
       list.replaceChildren(...links.map((l) => {
         const row = el("div", "link-row" + (l.last_seen_ms > 2000 ? " stale" : ""));
         const bar = el("div", "bar"), fill = el("i");
         fill.style.width = Math.round((l.share || 0) * 100) + "%";
         bar.append(fill);
-        row.append(el("span", "addr", l.addr), bar, el("span", "num", fmtKbps(l.kbps)), el("span", "num muted", Math.round((l.share || 0) * 100) + " %"));
-        row.title = `verbunden seit ${new Date(l.connected_at).toLocaleTimeString()}`;
+        const delay = el("span", "num muted", l.delay_ms >= 1 ? "+" + Math.round(l.delay_ms) + " ms" : "schnellste");
+        row.append(el("span", "addr", l.addr), bar, el("span", "num", fmtKbps(l.kbps)), el("span", "num muted", Math.round((l.share || 0) * 100) + " %"), delay);
+        row.title = `verbunden seit ${new Date(l.connected_at).toLocaleTimeString()} · Laufzeit gegenüber der schnellsten Leitung, Schwankung ±${Math.round(l.jitter_ms)} ms`;
         return row;
       }));
     }

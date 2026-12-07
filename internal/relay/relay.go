@@ -45,6 +45,9 @@ type session struct {
 	sample  Sample
 	prev    srt.Statistics
 	hasPrev bool
+
+	seenPkts uint64 // for detecting a stalled publisher
+	seenAt   time.Time
 }
 
 // Sample holds the publisher's numbers, refreshed once per second.
@@ -156,6 +159,13 @@ func (r *Relay) handlePublish(req srt.ConnRequest) {
 		req.Reject(srt.REJ_UNSECURE)
 		return
 	}
+	if r.isDuplicate(st.ID, req.RemoteAddr().String()) {
+		// A handshake retransmission that arrived late, typically over a slow
+		// bonding link, after the connection was already set up. Answering
+		// it would replace the running connection, so it is ignored.
+		r.log.Debug("late duplicate handshake ignored", "stream", st.Name)
+		return
+	}
 	conn, err := req.Accept()
 	if err != nil {
 		r.log.Warn("publish accept failed", "err", err)
@@ -213,6 +223,15 @@ func (r *Relay) handlePlay(req srt.ConnRequest) {
 		req.Reject(srt.REJ_UNSECURE)
 		return
 	}
+	remote := req.RemoteAddr().String()
+	s.mu.Lock()
+	for _, p := range s.players {
+		if p.RemoteAddr().String() == remote {
+			s.mu.Unlock()
+			return // late duplicate handshake of a running player
+		}
+	}
+	s.mu.Unlock()
 	conn, err := req.Accept()
 	if err != nil {
 		return
@@ -229,6 +248,28 @@ func (r *Relay) handlePlay(req srt.ConnRequest) {
 	s.mu.Unlock()
 	conn.Close()
 	r.log.Info("player disconnected", "stream", st.Name, "reason", errString(err))
+}
+
+// isDuplicate reports whether a publish request comes from the address that
+// is already publishing this stream and that is still delivering data.
+func (r *Relay) isDuplicate(streamID, remote string) bool {
+	r.mu.Lock()
+	s := r.sessions[streamID]
+	r.mu.Unlock()
+	if s == nil || s.remote != remote {
+		return false
+	}
+	return time.Since(s.lastData()) < 3*time.Second
+}
+
+// lastData is when the publisher last delivered packets (sampled once per second).
+func (s *session) lastData() time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.seenAt.IsZero() {
+		return s.started
+	}
+	return s.seenAt
 }
 
 func (s *session) close() {
@@ -292,6 +333,10 @@ func (s *session) takeSample() {
 		smp.LossPkts = sub(cur.Accumulated.PktRecvLoss, s.prev.Accumulated.PktRecvLoss)
 		smp.DropPkts = sub(cur.Accumulated.PktRecvDrop, s.prev.Accumulated.PktRecvDrop)
 		smp.RetransPkts = sub(cur.Accumulated.PktRecvRetrans, s.prev.Accumulated.PktRecvRetrans)
+	}
+	if cur.Accumulated.PktRecv != s.seenPkts {
+		s.seenPkts = cur.Accumulated.PktRecv
+		s.seenAt = time.Now()
 	}
 	s.prev, s.hasPrev = cur, true
 	s.sample = smp

@@ -282,6 +282,12 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 	}
 	v := s.view(st, map[string]relay.Live{st.ID: live})
 	smp := live.Sample
+	// The SRT library also counts harmless duplicates as dropped. For SRTla
+	// senders the number of packets that never arrived is known exactly.
+	dropped := smp.TotalDrop
+	if v.Bonding != nil {
+		dropped = v.Bonding.Missing
+	}
 	uptime := int64(time.Since(live.Since).Seconds())
 	if legacy {
 		resp["publishers"] = map[string]any{"live": map[string]any{
@@ -289,7 +295,7 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 			"rtt":          smp.RTTMs,
 			"msRcvBuf":     smp.BufferMs,
 			"pktRcvLoss":   smp.LossPkts,
-			"pktRcvDrop":   smp.DropPkts,
+			"pktRcvDrop":   dropped,
 			"mbpsRecvRate": smp.Kbps / 1000,
 			"uptime":       uptime,
 			"latency":      smp.LatencyMs,
@@ -299,7 +305,7 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 			"bitrate":      int64(smp.Kbps),
 			"rtt":          smp.RTTMs,
 			"buffer":       smp.BufferMs,
-			"dropped_pkts": smp.TotalDrop,
+			"dropped_pkts": dropped,
 			"uptime":       uptime,
 			"latency":      smp.LatencyMs,
 		}
@@ -310,6 +316,7 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 					"addr":    l.Addr,
 					"bitrate": int64(l.Kbps),
 					"share":   l.Share,
+					"delay":   l.DelayMs,
 					"uptime":  int64(time.Since(l.ConnectedAt).Seconds()),
 				})
 			}
