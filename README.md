@@ -11,7 +11,7 @@ Gebaut für IRL- und Außen-Livestreams: Moblin oder BELABOX schicken das Bild �
 - **Sperre pro Stream:** Ein gesperrter Stream lässt sich nicht versehentlich löschen und bekommt keine neuen Keys
 - **QR-Code für Moblin:** einscannen, und der Stream ist in Moblin fertig eingerichtet
 - **Keys verdeckt**, bis du sie aufdeckst, damit sie bei einer Bildschirmfreigabe nicht im Stream landen
-- **NOALBS-Statistik** für automatisches Szenenwechseln (`OpenIRL` und `SrtLiveServer`)
+- **NOALBS-Statistik** für automatisches Szenenwechseln (Typ `SrtLiveServer`, auch `OpenIRL` wird verstanden)
 - **Keine Domain nötig.** IP-Adresse und Ports reichen
 - **Ein einziges Programm** ohne Abhängigkeiten, per Docker oder direkt startbar
 
@@ -69,16 +69,22 @@ Danach Bonding in Moblin einschalten. Als Latenz sind 2000 ms oder mehr empfehle
 
 **OBS:** Quelle *Medienquelle* hinzufügen, *Lokale Datei* abwählen, bei *Eingabe* den Link **SRT abspielen** eintragen (`srt://…:4000?streamid=play_…`), Eingabeformat `mpegts`.
 
-**NOALBS:**
+**NOALBS:** In der Weboberfläche bei **NOALBS-Eintrag** auf Kopieren klicken und den Block in die Liste `streamServers` der NOALBS-`config.json` einfügen:
 
 ```json
-"streamServer": {
-  "type": "OpenIRL",
-  "statsUrl": "http://203.0.113.10:8080/stats/play_…"
+{
+  "streamServer": {
+    "type": "SrtLiveServer",
+    "statsUrl": "http://203.0.113.10:8080/stats/play_…",
+    "publisher": "live"
+  },
+  "name": "NXRLS",
+  "priority": 0,
+  "enabled": true
 }
 ```
 
-Für NOALBS vor Version 2.14 den Link **NOALBS Stats (alt)** mit Typ `SrtLiveServer` und `"publisher": "live"` verwenden.
+Der Typ `SrtLiveServer` funktioniert mit jeder NOALBS-Version. Dieselbe Adresse liefert auch das Format für den Typ `OpenIRL`, bestehende Einträge laufen also unverändert weiter. Bei Bonding-Streams ist `pktRcvDrop` die Zahl der Pakete, die nie angekommen sind.
 
 ---
 

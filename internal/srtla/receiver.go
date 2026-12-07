@@ -532,11 +532,19 @@ func (r *Receiver) Stats() []GroupStats {
 			NAKRemoved: g.nakRemoved.Load(),
 			Missing:    g.missing.Load(),
 		}
-		minD := g.minDelayUs.Load()
+		// fastest active link right now as reference
+		minD, haveMin := int64(0), false
+		for _, l := range g.links {
+			if ld := l.lastData.Load(); ld != 0 && now.Sub(time.Unix(0, ld)) < 3*time.Second {
+				if d := l.delayUs.Load(); !haveMin || d < minD {
+					minD, haveMin = d, true
+				}
+			}
+		}
 		for _, l := range g.links {
 			last := now.Sub(time.Unix(0, l.lastSeen.Load())).Milliseconds()
 			var delayMs float64
-			if l.delayUs.Load() != 0 || l.jitterUs.Load() != 0 {
+			if haveMin && l.lastData.Load() != 0 {
 				delayMs = math.Max(0, float64(l.delayUs.Load()-minD)/1000)
 			}
 			gs.Links = append(gs.Links, LinkStats{

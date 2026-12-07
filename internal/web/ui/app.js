@@ -95,8 +95,7 @@
       ["SRT senden", "Kiloview · OBS · Larix", `srt://${h}:${p.srt_publish}?streamid=`, s.publish_key, true],
       ["Stream-ID senden", "für Geräte mit eigenem Feld", "", s.publish_key, true],
       ["SRT abspielen", "OBS Medienquelle · vMix", `srt://${h}:${p.srt_play}?streamid=`, s.play_key, true],
-      ["NOALBS Stats", "Typ „OpenIRL“", `http://${h}:${p.stats}/stats/`, s.play_key, true],
-      ["NOALBS Stats (alt)", "Typ „SrtLiveServer“, NOALBS < 2.14", `http://${h}:${p.stats}/stats/`, s.play_key + "?legacy=1", true],
+      ["NOALBS Stats", "Typ „SrtLiveServer“, Publisher „live“", `http://${h}:${p.stats}/stats/`, s.play_key, true],
     ];
   }
 
@@ -141,6 +140,25 @@
       }
       grid.append(row);
     }
+
+    // complete NOALBS entry for the "streamServers" list
+    const row = el("div", "url");
+    const lbl = el("div", "lbl"); lbl.append(el("b", null, "NOALBS-Eintrag"), document.createTextNode("für „streamServers“ in config.json"));
+    const hint = el("code", "muted", '{ "streamServer": { "type": "SrtLiveServer", … } }');
+    const btn = el("button", "btn sm", "Kopieren");
+    btn.type = "button";
+    btn.addEventListener("click", () => copy(JSON.stringify({
+      streamServer: {
+        type: "SrtLiveServer",
+        statsUrl: `http://${host()}:${state.config.ports.stats}/stats/${s.play_key}`,
+        publisher: "live",
+      },
+      name: "NXRLS " + s.name,
+      priority: 0,
+      enabled: true,
+    }, null, 2)));
+    row.append(lbl, hint, btn);
+    grid.append(row);
   }
 
   function setMetric(card, name, text, cls) {

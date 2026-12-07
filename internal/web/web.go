@@ -288,20 +288,21 @@ func (s *Server) deleteStream(w http.ResponseWriter, r *http.Request) {
 
 // ---------- stats for NOALBS ----------
 
-// stats answers /stats/<play key> in the format NOALBS reads for the server
-// types "OpenIRL" (default) and "SrtLiveServer" (?legacy=1).
+// stats answers /stats/<play key> for NOALBS. The response carries both
+// formats NOALBS can read, so one URL works with either server type:
+//   - "SrtLiveServer" reads publishers.<publisher> (publisher: "live")
+//   - "OpenIRL" reads publisher
+//
+// For SrtLiveServer every field of its Stat struct must be present, or
+// NOALBS discards the answer and treats the stream as offline.
 func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	legacy := r.URL.Query().Get("legacy") == "1"
 	st, ok := s.store.ByPlayKey(r.PathValue("key"))
 	if !ok {
 		writeJSON(w, 404, map[string]string{"status": "error", "message": "Invalid player key"})
 		return
 	}
-	resp := map[string]any{"status": "ok"}
-	if legacy {
-		resp["publishers"] = map[string]any{}
-	}
+	resp := map[string]any{"status": "ok", "publishers": map[string]any{}}
 	live, ok := s.relay.LiveStreams()[st.ID]
 	if !ok {
 		resp["message"] = "Publisher is currently not streaming"
@@ -317,42 +318,49 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		dropped = v.Bonding.Missing
 	}
 	uptime := int64(time.Since(live.Since).Seconds())
-	if legacy {
-		resp["publishers"] = map[string]any{"live": map[string]any{
-			"bitrate":      int64(smp.Kbps),
-			"rtt":          smp.RTTMs,
-			"msRcvBuf":     smp.BufferMs,
-			"pktRcvLoss":   smp.LossPkts,
-			"pktRcvDrop":   dropped,
-			"mbpsRecvRate": smp.Kbps / 1000,
-			"uptime":       uptime,
-			"latency":      smp.LatencyMs,
-		}}
-	} else {
-		pub := map[string]any{
-			"bitrate":      int64(smp.Kbps),
-			"rtt":          smp.RTTMs,
-			"buffer":       smp.BufferMs,
-			"dropped_pkts": dropped,
-			"uptime":       uptime,
-			"latency":      smp.LatencyMs,
-		}
-		if v.Bonding != nil {
-			peers := make([]map[string]any, 0, len(v.Bonding.Links))
-			for _, l := range v.Bonding.Links {
-				peers = append(peers, map[string]any{
-					"addr":    l.Addr,
-					"bitrate": int64(l.Kbps),
-					"share":   l.Share,
-					"delay":   l.DelayMs,
-					"uptime":  int64(time.Since(l.ConnectedAt).Seconds()),
-				})
-			}
-			pub["peers"] = peers
-		}
-		resp["publisher"] = pub
-	}
+	addStats(resp, smp, uptime, dropped, v.Bonding)
 	writeJSON(w, 200, resp)
+}
+
+// addStats fills both NOALBS formats into resp.
+func addStats(resp map[string]any, smp relay.Sample, uptime int64, dropped uint64, bonding *srtla.GroupStats) {
+	kbps := int64(smp.Kbps)
+	resp["publishers"] = map[string]any{"live": map[string]any{
+		"bitrate":       kbps,
+		"rtt":           smp.RTTMs,
+		"msRcvBuf":      smp.BufferMs,
+		"pktRcvLoss":    smp.RetransPkts, // packets the sender had to resend in the last second
+		"pktRcvDrop":    dropped,
+		"bytesRcvLoss":  smp.RetransPkts * 1316,
+		"bytesRcvDrop":  dropped * 1316,
+		"mbpsRecvRate":  smp.Kbps / 1000,
+		"mbpsBandwidth": smp.Kbps / 1000,
+		"uptime":        uptime,
+		"latency":       smp.LatencyMs,
+	}}
+
+	pub := map[string]any{
+		"bitrate":      kbps,
+		"rtt":          smp.RTTMs,
+		"buffer":       smp.BufferMs,
+		"dropped_pkts": dropped,
+		"uptime":       uptime,
+		"latency":      smp.LatencyMs,
+	}
+	if bonding != nil {
+		peers := make([]map[string]any, 0, len(bonding.Links))
+		for _, l := range bonding.Links {
+			peers = append(peers, map[string]any{
+				"addr":    l.Addr,
+				"bitrate": int64(l.Kbps),
+				"share":   l.Share,
+				"delay":   l.DelayMs,
+				"uptime":  int64(time.Since(l.ConnectedAt).Seconds()),
+			})
+		}
+		pub["peers"] = peers
+	}
+	resp["publisher"] = pub
 }
 
 // ---------- QR code ----------

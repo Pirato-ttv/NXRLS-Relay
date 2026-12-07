@@ -10,7 +10,7 @@ Erste öffentliche Version: SRTla-Bonding-Empfänger, SRT-Server und Weboberflä
 - **Weboberfläche** mit Login, Live-Werten und Auslastung jeder Bonding-Leitung inkl. Laufzeit
 - **„Fehlend“-Anzeige** für echte Bildfehler statt aufgeblähter „Verworfen“-Zahlen
 - **QR-Code für Moblin:** Stream per iPhone-Kamera importieren
-- **NOALBS-Statistik** (`OpenIRL` und `SrtLiveServer`)
+- **NOALBS-Statistik** für den Typ `SrtLiveServer` (jede NOALBS-Version), `OpenIRL` wird ebenfalls verstanden; fertiger NOALBS-Eintrag zum Kopieren
 - **Keys verdeckt** bei Bildschirmfreigabe
 - **Sperre pro Stream** gegen versehentliches Löschen und neue Keys
 - **Keine Domain nötig.** Ports wie beim OpenIRL SRTla Receiver (5000, 4001, 4000, 8080, 3000)
