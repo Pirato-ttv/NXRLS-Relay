@@ -11,6 +11,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -21,6 +22,7 @@ import (
 	"github.com/Pirato-ttv/NXRLS-Relay/internal/relay"
 	"github.com/Pirato-ttv/NXRLS-Relay/internal/srtla"
 	"github.com/Pirato-ttv/NXRLS-Relay/internal/store"
+	"github.com/Pirato-ttv/NXRLS-Relay/internal/third_party/qrcode"
 )
 
 //go:embed ui
@@ -73,6 +75,7 @@ func (s *Server) AdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/streams/{id}/regenerate", s.auth(s.regenerate))
 	mux.HandleFunc("POST /api/streams/{id}/kick", s.auth(s.kick))
 	mux.HandleFunc("DELETE /api/streams/{id}", s.auth(s.deleteStream))
+	mux.HandleFunc("POST /api/qr", s.auth(s.qr))
 	mux.HandleFunc("GET /stats/{key}", s.stats)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 	return securityHeaders(mux)
@@ -325,6 +328,41 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		resp["publisher"] = pub
 	}
 	writeJSON(w, 200, resp)
+}
+
+// ---------- QR code ----------
+
+// qr renders the posted text as an SVG QR code. It is generated here on the
+// server so stream keys never leave it.
+func (s *Server) qr(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&body); err != nil || body.Text == "" || len(body.Text) > 2000 {
+		writeJSON(w, 400, map[string]string{"error": "Ungültiger Text"})
+		return
+	}
+	code, err := qrcode.New(body.Text, qrcode.Medium)
+	if err != nil {
+		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
+	bm := code.Bitmap() // includes the quiet zone
+	n := len(bm)
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" shape-rendering="crispEdges">`, n, n)
+	fmt.Fprintf(&b, `<rect width="%d" height="%d" fill="#fff"/><path fill="#000" d="`, n, n)
+	for y, row := range bm {
+		for x, on := range row {
+			if on {
+				fmt.Fprintf(&b, "M%d %dh1v1h-1z", x, y)
+			}
+		}
+	}
+	b.WriteString(`"/></svg>`)
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write([]byte(b.String()))
 }
 
 // ---------- helpers ----------

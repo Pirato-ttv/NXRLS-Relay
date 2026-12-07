@@ -91,7 +91,7 @@
   function urlRows(s) {
     const p = state.config.ports, h = host();
     return [
-      ["SRTla", "Moblin · BELABOX · IRL Pro", `srtla://${h}:${p.srtla}?streamid=`, s.publish_key, true],
+      ["SRTla", "Moblin · BELABOX · IRL Pro", `srtla://${h}:${p.srtla}?streamid=`, s.publish_key, true, true],
       ["SRT senden", "Kiloview · OBS · Larix", `srt://${h}:${p.srt_publish}?streamid=`, s.publish_key, true],
       ["Stream-ID senden", "für Geräte mit eigenem Feld", "", s.publish_key, true],
       ["SRT abspielen", "OBS Medienquelle · vMix", `srt://${h}:${p.srt_play}?streamid=`, s.play_key, true],
@@ -119,7 +119,7 @@
     card.urlKey = key;
     const grid = $("[data-urls]", card.node);
     grid.replaceChildren();
-    for (const [title, sub, prefix, secret] of urlRows(s)) {
+    for (const [title, sub, prefix, secret, , qr] of urlRows(s)) {
       const row = el("div", "url secret");
       const lbl = el("div", "lbl"); lbl.append(el("b", null, title), document.createTextNode(sub));
       const code = el("code");
@@ -128,7 +128,17 @@
       const btn = el("button", "btn sm", "Kopieren");
       btn.type = "button";
       btn.addEventListener("click", () => copy(prefix + secret));
-      row.append(lbl, code, btn);
+      if (qr) {
+        const wrap = el("div", "btns");
+        const q = el("button", "btn sm qr", "QR");
+        q.type = "button";
+        q.title = "QR-Code für Moblin";
+        q.addEventListener("click", () => openQR(s, prefix + secret));
+        wrap.append(btn, q);
+        row.append(lbl, code, wrap);
+      } else {
+        row.append(lbl, code, btn);
+      }
       grid.append(row);
     }
   }
@@ -174,6 +184,55 @@
     }
     renderUrls(card, s);
   }
+
+  // ---------- QR code for Moblin ----------
+  const qr = { modal: $("#qr-modal"), mode: "import", url: "", seq: 0 };
+
+  // Moblin's own deep links keep these characters unescaped (see its
+  // DeepLinkCreator); everything else outside the URL query set is encoded.
+  function moblinEncode(str) {
+    const keep = /[A-Za-z0-9!$&'()*+,\-./:;=?@_~{}\[\]"]/;
+    let out = "";
+    for (const ch of str) {
+      out += keep.test(ch) ? ch : Array.from(new TextEncoder().encode(ch), (b) => "%" + b.toString(16).toUpperCase().padStart(2, "0")).join("");
+    }
+    return out;
+  }
+  function moblinLink() {
+    const settings = { streams: [{
+      name: $("#qr-name").value.trim() || "NXRLS",
+      selected: true,
+      srt: { latency: Number($("#qr-latency").value) },
+      url: qr.url,
+    }] };
+    return "moblin://?" + moblinEncode(JSON.stringify(settings));
+  }
+  async function renderQR() {
+    const text = qr.mode === "import" ? moblinLink() : qr.url;
+    const seq = ++qr.seq;
+    const res = await fetch("/api/qr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    if (seq !== qr.seq) return; // a newer request is on its way
+    $("#qr-img").innerHTML = res.ok ? await res.text() : "";
+  }
+  function openQR(s, url) {
+    qr.url = url;
+    $("#qr-name").value = "NXRLS " + s.name;
+    qr.modal.hidden = false;
+    renderQR();
+  }
+  function closeQR() { qr.modal.hidden = true; $("#qr-img").replaceChildren(); }
+  qr.modal.addEventListener("click", (e) => { if (e.target === qr.modal || e.target.closest("[data-close]")) closeQR(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !qr.modal.hidden) closeQR(); });
+  for (const t of qr.modal.querySelectorAll(".tab")) {
+    t.addEventListener("click", () => {
+      qr.mode = t.dataset.mode;
+      for (const o of qr.modal.querySelectorAll(".tab")) o.classList.toggle("active", o === t);
+      for (const p of qr.modal.querySelectorAll("[data-for]")) p.hidden = p.dataset.for !== qr.mode;
+      renderQR();
+    });
+  }
+  $("#qr-name").addEventListener("input", renderQR);
+  $("#qr-latency").addEventListener("change", renderQR);
 
   async function action(act, id) {
     const card = state.cards.get(id);

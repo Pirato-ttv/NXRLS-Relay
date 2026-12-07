@@ -1,0 +1,1 @@
+Unveränderte Kopie von [skip2/go-qrcode](https://github.com/skip2/go-qrcode) (Commit da1b656, MIT-Lizenz, siehe LICENSE), nur die Importpfade sind angepasst. Liegt im Projekt, damit für den Bau keine weitere Abhängigkeit geladen werden muss.

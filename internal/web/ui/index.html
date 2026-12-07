@@ -90,6 +90,45 @@
   </article>
 </template>
 
+<div id="qr-modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="qr-title">
+    <div class="modal-head">
+      <h2 id="qr-title">QR-Code für Moblin</h2>
+      <button class="btn ghost sm" type="button" data-close>Schließen</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" data-mode="import">Stream importieren</button>
+      <button type="button" class="tab" data-mode="link">Nur Link</button>
+    </div>
+    <div class="qr-body">
+      <div class="qr-img" id="qr-img"></div>
+      <div class="qr-side">
+        <div data-for="import">
+          <label for="qr-name">Name in Moblin</label>
+          <input id="qr-name" maxlength="60">
+          <label for="qr-latency">SRT-Latenz</label>
+          <select id="qr-latency">
+            <option value="1000">1.000 ms</option>
+            <option value="2000">2.000 ms</option>
+            <option value="3000" selected>3.000 ms (empfohlen)</option>
+            <option value="5000">5.000 ms</option>
+          </select>
+          <ol class="steps">
+            <li>Mit der <b>iPhone-Kamera</b> scannen</li>
+            <li>„In Moblin öffnen“ antippen</li>
+            <li>Import bestätigen – fertig</li>
+          </ol>
+          <p class="muted small">Gibt es den Namen in Moblin schon, wird dieser Stream aktualisiert, z.&nbsp;B. nach „Neue Keys“. Nicht möglich, während Moblin live ist.</p>
+        </div>
+        <div data-for="link" hidden>
+          <p class="muted small">Enthält nur den SRTla-Link. Zum Einscannen in Apps, die selbst einen QR-Scanner für die Stream-Adresse haben (z.&nbsp;B. IRL Pro).</p>
+        </div>
+        <p class="muted small warn-line">Der Code enthält deinen Sende-Key, also nicht im Stream zeigen.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast" hidden></div>
 <script src="app.js"></script>
 </body>

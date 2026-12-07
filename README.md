@@ -8,6 +8,7 @@ Gebaut für IRL- und Außen-Livestreams: Moblin oder BELABOX schicken das Bild �
 - **Laufzeitausgleich:** Langsamere Leitungen (z. B. Mobilfunk neben WLAN) werden nicht mehr durch falsche Verlustmeldungen ausgebremst. Mehr dazu unten.
 - **SRT senden und abspielen** mit getrennten Keys (`live_…` zum Senden, `play_…` zum Abspielen)
 - **Weboberfläche** mit Login. Streams anlegen, Links mit einem Klick kopieren, Live-Werte (Bitrate, RTT, Verluste) und **Auslastung jeder einzelnen Bonding-Verbindung**
+- **QR-Code für Moblin:** einscannen, und der Stream ist in Moblin fertig eingerichtet
 - **Keys verdeckt**, bis du sie aufdeckst, damit sie bei einer Bildschirmfreigabe nicht im Stream landen
 - **NOALBS-Statistik** für automatisches Szenenwechseln (`OpenIRL` und `SrtLiveServer`)
 - **Keine Domain nötig.** IP-Adresse und Ports reichen
@@ -55,7 +56,9 @@ Diese Ports müssen in der Firewall bzw. beim Hoster freigegeben sein. Die Port-
 
 Lege in der Weboberfläche einen Stream an und öffne **Links & Keys**. Dort steht für jeden Fall der fertige Link zum Kopieren.
 
-**Moblin:** Unter Stream → URL den **SRTla**-Link eintragen, z. B.
+**Moblin, am einfachsten per QR-Code:** In der Weboberfläche bei **SRTla** auf **QR** klicken und den Code mit der iPhone-Kamera scannen. Moblin legt den Stream dann fertig an, mit Name, Link und Latenz. Scannt man erneut, etwa nach „Neue Keys“, wird der gleichnamige Stream in Moblin aktualisiert. Der Code wird auf deinem Server erzeugt, die Keys gehen an keinen fremden Dienst. Achtung: Der Code enthält die Adresse, mit der du die Oberfläche geöffnet hast. Öffne sie deshalb über die öffentliche IP bzw. Domain oder setze `RELAY_PUBLIC_HOST`.
+
+**Moblin, von Hand:** Unter Stream → URL den **SRTla**-Link eintragen, z. B.
 `srtla://203.0.113.10:5000?streamid=live_…`
 Danach Bonding in Moblin einschalten. Als Latenz sind 2000 ms oder mehr empfehlenswert.
 
