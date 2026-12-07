@@ -8,6 +8,7 @@ Gebaut für IRL- und Außen-Livestreams: Moblin oder BELABOX schicken das Bild �
 - **Laufzeitausgleich:** Langsamere Leitungen (z. B. Mobilfunk neben WLAN) werden nicht mehr durch falsche Verlustmeldungen ausgebremst. Mehr dazu unten.
 - **SRT senden und abspielen** mit getrennten Keys (`live_…` zum Senden, `play_…` zum Abspielen)
 - **Weboberfläche** mit Login. Streams anlegen, Links mit einem Klick kopieren, Live-Werte (Bitrate, RTT, Verluste) und **Auslastung jeder einzelnen Bonding-Verbindung**
+- **Sperre pro Stream:** Ein gesperrter Stream lässt sich nicht versehentlich löschen und bekommt keine neuen Keys
 - **QR-Code für Moblin:** einscannen, und der Stream ist in Moblin fertig eingerichtet
 - **Keys verdeckt**, bis du sie aufdeckst, damit sie bei einer Bildschirmfreigabe nicht im Stream landen
 - **NOALBS-Statistik** für automatisches Szenenwechseln (`OpenIRL` und `SrtLiveServer`)

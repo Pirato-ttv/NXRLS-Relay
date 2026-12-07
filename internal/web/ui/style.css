@@ -37,6 +37,9 @@ h3 { font-size: 12px; margin: 0 0 10px; text-transform: uppercase; letter-spacin
 .btn.danger { background: transparent; color: var(--bad); border-color: #4a2329; }
 .btn.danger:hover { background: #2a1317; }
 .btn.sm { padding: 6px 10px; font-size: 13px; }
+.btn:disabled { opacity: .35; cursor: not-allowed; }
+.btn.danger:disabled:hover { background: transparent; }
+.btn.lock.on { color: var(--warn); border-color: #5a4520; background: #2a2112; }
 .btn.wide { width: 100%; margin-top: 16px; }
 
 input { background: var(--bg); border: 1px solid var(--line); color: var(--text);

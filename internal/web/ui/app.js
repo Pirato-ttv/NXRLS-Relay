@@ -152,6 +152,16 @@
     const n = card.node, live = s.live;
     n.classList.toggle("live", !!live);
     $(".name", n).textContent = s.name;
+    n.dataset.locked = s.locked ? "1" : "";
+    const lockBtn = $('[data-act="lock"]', n);
+    lockBtn.textContent = s.locked ? "🔒 Gesperrt" : "Sperren";
+    lockBtn.classList.toggle("on", s.locked);
+    lockBtn.title = s.locked ? "Entsperren, um den Stream zu löschen oder neue Keys zu erzeugen" : "Gegen versehentliches Löschen und neue Keys schützen";
+    for (const a of ["delete", "regen"]) {
+      const b = $(`[data-act="${a}"]`, n);
+      b.disabled = s.locked;
+      b.title = s.locked ? "Gesperrt – erst entsperren" : "";
+    }
     $(".badge", n).textContent = live ? "LIVE " + fmtDur((Date.now() - Date.parse(live.since)) / 1000) : "offline";
     const st = live ? live.stats : null;
     setMetric(card, "kbps", st ? fmtKbps(st.kbps) : "–");
@@ -238,7 +248,11 @@
     const card = state.cards.get(id);
     const name = card ? $(".name", card.node).textContent : "";
     try {
-      if (act === "rename") {
+      if (act === "lock") {
+        const locked = card && card.node.dataset.locked === "1";
+        await api("POST", `/api/streams/${id}/lock`, { locked: !locked });
+        toast(locked ? "Entsperrt" : "Gesperrt");
+      } else if (act === "rename") {
         const nn = prompt("Neuer Name", name);
         if (nn == null || !nn.trim()) return;
         await api("PATCH", `/api/streams/${id}`, { name: nn });

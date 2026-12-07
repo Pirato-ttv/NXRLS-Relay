@@ -12,6 +12,7 @@ Erste öffentliche Version: SRTla-Bonding-Empfänger, SRT-Server und Weboberflä
 - **QR-Code für Moblin:** Stream per iPhone-Kamera importieren
 - **NOALBS-Statistik** (`OpenIRL` und `SrtLiveServer`)
 - **Keys verdeckt** bei Bildschirmfreigabe
+- **Sperre pro Stream** gegen versehentliches Löschen und neue Keys
 - **Keine Domain nötig.** Ports wie beim OpenIRL SRTla Receiver (5000, 4001, 4000, 8080, 3000)
 
 ## Installation

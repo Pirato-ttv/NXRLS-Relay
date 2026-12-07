@@ -74,6 +74,7 @@ func (s *Server) AdminHandler() http.Handler {
 	mux.HandleFunc("PATCH /api/streams/{id}", s.auth(s.renameStream))
 	mux.HandleFunc("POST /api/streams/{id}/regenerate", s.auth(s.regenerate))
 	mux.HandleFunc("POST /api/streams/{id}/kick", s.auth(s.kick))
+	mux.HandleFunc("POST /api/streams/{id}/lock", s.auth(s.lock))
 	mux.HandleFunc("DELETE /api/streams/{id}", s.auth(s.deleteStream))
 	mux.HandleFunc("POST /api/qr", s.auth(s.qr))
 	mux.HandleFunc("GET /stats/{key}", s.stats)
@@ -238,12 +239,36 @@ func (s *Server) regenerate(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	st, err := s.store.RegenerateKeys(id)
 	if err != nil {
-		writeJSON(w, 404, map[string]string{"error": "Stream nicht gefunden"})
+		storeError(w, err)
 		return
 	}
 	s.relay.Kick(id) // old keys must not keep streaming
 	s.log.Info("keys regenerated", "name", st.Name)
 	writeJSON(w, 200, s.view(st, nil))
+}
+
+func (s *Server) lock(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Locked bool `json:"locked"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeJSON(w, 400, map[string]string{"error": "Ungültige Anfrage"})
+		return
+	}
+	st, err := s.store.SetLocked(r.PathValue("id"), body.Locked)
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, 200, s.view(st, s.relay.LiveStreams()))
+}
+
+func storeError(w http.ResponseWriter, err error) {
+	if errors.Is(err, store.ErrLocked) {
+		writeJSON(w, 423, map[string]string{"error": "Der Stream ist gesperrt. Erst entsperren."})
+		return
+	}
+	writeJSON(w, 404, map[string]string{"error": "Stream nicht gefunden"})
 }
 
 func (s *Server) kick(w http.ResponseWriter, r *http.Request) {
@@ -254,7 +279,7 @@ func (s *Server) kick(w http.ResponseWriter, r *http.Request) {
 func (s *Server) deleteStream(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if err := s.store.Delete(id); err != nil {
-		writeJSON(w, 404, map[string]string{"error": "Stream nicht gefunden"})
+		storeError(w, err)
 		return
 	}
 	s.relay.Kick(id)

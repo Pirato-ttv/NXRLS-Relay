@@ -21,9 +21,13 @@ type Stream struct {
 	PublishKey string    `json:"publish_key"` // live_…, used by the sender
 	PlayKey    string    `json:"play_key"`    // play_…, used by OBS / NOALBS
 	CreatedAt  time.Time `json:"created_at"`
+	Locked     bool      `json:"locked"` // protects against deleting and new keys
 }
 
-var ErrNotFound = errors.New("stream not found")
+var (
+	ErrNotFound = errors.New("stream not found")
+	ErrLocked   = errors.New("stream is locked")
+)
 
 type Store struct {
 	path string
@@ -111,12 +115,28 @@ func (s *Store) Rename(id, name string) (Stream, error) {
 	return Stream{}, ErrNotFound
 }
 
+// SetLocked locks or unlocks a stream.
+func (s *Store) SetLocked(id string, locked bool) (Stream, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.list {
+		if s.list[i].ID == id {
+			s.list[i].Locked = locked
+			return s.list[i], s.save()
+		}
+	}
+	return Stream{}, ErrNotFound
+}
+
 // RegenerateKeys replaces both keys of a stream (e.g. after a key leaked).
 func (s *Store) RegenerateKeys(id string) (Stream, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range s.list {
 		if s.list[i].ID == id {
+			if s.list[i].Locked {
+				return Stream{}, ErrLocked
+			}
 			s.list[i].PublishKey = "live_" + randHex(16)
 			s.list[i].PlayKey = "play_" + randHex(16)
 			return s.list[i], s.save()
@@ -130,6 +150,9 @@ func (s *Store) Delete(id string) error {
 	defer s.mu.Unlock()
 	for i := range s.list {
 		if s.list[i].ID == id {
+			if s.list[i].Locked {
+				return ErrLocked
+			}
 			s.list = append(s.list[:i], s.list[i+1:]...)
 			return s.save()
 		}
