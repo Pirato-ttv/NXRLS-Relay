@@ -1,0 +1,137 @@
+# NXRLS Relay
+
+**SRTla-Bonding-Empfänger, SRT-Server und Weboberfläche in einem Programm.** Frei für alle (MIT-Lizenz).
+
+Gebaut für IRL- und Außen-Livestreams: Moblin oder BELABOX schicken das Bild über mehrere Mobilfunkverbindungen gleichzeitig, NXRLS Relay setzt es wieder zusammen und gibt es als SRT an OBS, vMix & Co. weiter. Geräte wie Kiloview-Encoder senden direkt per SRT.
+
+- **SRTla-Bonding** für Moblin, BELABOX, IRL Pro. Eigene Neuimplementierung, getestet mit dem Original-Sender von BELABOX.
+- **SRT senden und abspielen** mit getrennten Keys (`live_…` zum Senden, `play_…` zum Abspielen)
+- **Weboberfläche** mit Login. Streams anlegen, Links mit einem Klick kopieren, Live-Werte (Bitrate, RTT, Verluste) und **Auslastung jeder einzelnen Bonding-Verbindung**
+- **Keys verdeckt**, bis du sie aufdeckst, damit sie bei einer Bildschirmfreigabe nicht im Stream landen
+- **NOALBS-Statistik** für automatisches Szenenwechseln (`OpenIRL` und `SrtLiveServer`)
+- **Keine Domain nötig.** IP-Adresse und Ports reichen
+- **Ein einziges Programm** ohne Abhängigkeiten, per Docker oder direkt startbar
+
+---
+
+## Schnellstart (Ubuntu / Debian)
+
+```bash
+git clone https://github.com/Pirato-ttv/NXRLS-Relay.git
+cd NXRLS-Relay
+./relay.sh install
+```
+
+Das Skript installiert bei Bedarf Docker, startet NXRLS Relay und zeigt dir die Adresse der Weboberfläche sowie das Passwort an.
+
+Weitere Befehle:
+
+| Befehl | Wirkung |
+|---|---|
+| `./relay.sh update` | neueste Version holen und neu starten |
+| `./relay.sh password` | Admin-Passwort anzeigen |
+| `./relay.sh logs` | Live-Log |
+| `./relay.sh status` | Status, Adresse, Ports |
+| `./relay.sh restart` / `stop` | neu starten / stoppen |
+
+Einstellungen stehen in `.env` (Vorlage: `.env.example`). Danach `./relay.sh restart`.
+
+### Ports
+
+| Port | Protokoll | Wofür |
+|---|---|---|
+| 5000 | UDP | SRTla, Moblin, BELABOX |
+| 4001 | UDP | SRT senden, Kiloview, OBS, Larix |
+| 4000 | UDP | SRT abspielen, OBS, vMix |
+| 3000 | TCP | Weboberfläche |
+| 8080 | TCP | NOALBS-Statistik |
+
+Diese Ports müssen in der Firewall bzw. beim Hoster freigegeben sein. Die Port-Nummern sind dieselben wie beim OpenIRL SRTla Receiver. Wer umsteigt, muss in den Geräten also nur die Keys tauschen.
+
+---
+
+## Geräte einrichten
+
+Lege in der Weboberfläche einen Stream an und öffne **Links & Keys**. Dort steht für jeden Fall der fertige Link zum Kopieren.
+
+**Moblin:** Unter Stream → URL den **SRTla**-Link eintragen, z. B.
+`srtla://203.0.113.10:5000?streamid=live_…`
+Danach Bonding in Moblin einschalten. Als Latenz sind 2000 ms oder mehr empfehlenswert.
+
+**BELABOX:** Als Empfänger einen eigenen Server eintragen: Adresse = Server-IP, Port = `5000`, Stream-ID = dein `live_…`-Key.
+
+**Kiloview und andere SRT-Encoder:** SRT im Modus *Caller*, Adresse = Server-IP, Port = `4001`, Stream-ID = dein `live_…`-Key. Bei Geräten mit einem einzigen URL-Feld den Link **SRT senden** verwenden.
+
+**OBS:** Quelle *Medienquelle* hinzufügen, *Lokale Datei* abwählen, bei *Eingabe* den Link **SRT abspielen** eintragen (`srt://…:4000?streamid=play_…`), Eingabeformat `mpegts`.
+
+**NOALBS:**
+
+```json
+"streamServer": {
+  "type": "OpenIRL",
+  "statsUrl": "http://203.0.113.10:8080/stats/play_…"
+}
+```
+
+Für NOALBS vor Version 2.14 den Link **NOALBS Stats (alt)** mit Typ `SrtLiveServer` und `"publisher": "live"` verwenden.
+
+---
+
+## Einstellungen
+
+Alle Einstellungen sind Umgebungsvariablen. Bei Docker stehen sie in `.env`.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `RELAY_ADMIN_PASSWORD` | *(wird erzeugt)* | Passwort der Weboberfläche |
+| `RELAY_PUBLIC_HOST` | *(Adresse im Browser)* | IP oder Domain, die in den Links angezeigt wird |
+| `RELAY_HTTP_PORT` | 3000 | Weboberfläche |
+| `RELAY_STATS_PORT` | 8080 | NOALBS-Statistik |
+| `RELAY_SRTLA_PORT` | 5000 | SRTla |
+| `RELAY_SRT_PUBLISH_PORT` | 4001 | SRT senden |
+| `RELAY_SRT_PLAY_PORT` | 4000 | SRT abspielen |
+| `RELAY_LATENCY_MS` | 0 (= 120 ms) | Mindest-Latenz des Servers. Es gilt der höhere Wert von Sender und Server |
+| `RELAY_DATA_DIR` | `./data` (Docker: `/data`) | Speicherort für Streams und Passwort |
+| `RELAY_LOG_LEVEL` | info | `debug`, `info`, `warn`, `error` |
+
+### Ohne Docker
+
+```bash
+go build -o nxrls-relay ./cmd/nxrls-relay
+RELAY_ADMIN_PASSWORD=geheim ./nxrls-relay
+```
+
+Fertige Programme für Linux (x86 und ARM, z. B. Raspberry Pi) gibt es bei jedem Release.
+
+---
+
+## Wie es funktioniert
+
+```
+Moblin / BELABOX ──SIM 1──┐
+                 ──SIM 2──┼──► SRTla :5000 ──► SRT-Server ──► :4000 ──► OBS / vMix
+                 ──SIM 3──┘                        ▲
+Kiloview ─────────── SRT :4001 ────────────────────┘          :8080 ──► NOALBS
+```
+
+Der Sender verteilt die Pakete eines SRT-Streams auf mehrere Verbindungen. NXRLS Relay sammelt sie ein, gibt sie als einen Stream an den eingebauten SRT-Server weiter und schickt Bestätigungen über alle Verbindungen zurück. So erkennt der Sender, welche Leitung gerade gut läuft, und verteilt die Last selbst neu. Fällt eine Leitung aus, läuft der Stream über die übrigen weiter. Kommt sie zurück, wird sie automatisch wieder eingebunden.
+
+**Tipp zur Latenz:** Wenn eine Leitung schlagartig ausfällt, braucht der Sender einen Moment, um verlorene Pakete über die anderen Leitungen neu zu schicken. Eine Latenz von 2000 ms oder mehr im Sender überbrückt das meist ohne sichtbaren Aussetzer.
+
+## Entwicklung
+
+```bash
+go test -race ./...
+```
+
+Aufbau:
+
+- `internal/srtla`: SRTla-Empfänger
+- `internal/relay`: SRT-Server (Senden/Abspielen, Statistik)
+- `internal/store`: Streams und Keys (`streams.json`)
+- `internal/web`: Weboberfläche, API, NOALBS-Statistik
+- `cmd/nxrls-relay`: Programmstart
+
+## Lizenz
+
+MIT. Du darfst NXRLS Relay frei nutzen, verändern, weitergeben und auch kommerziell einsetzen. Siehe [LICENSE](LICENSE) und [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

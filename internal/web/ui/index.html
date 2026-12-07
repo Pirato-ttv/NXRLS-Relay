@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NXRLS Relay</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111418'/><path d='M7 21c3-6 6-6 9 0s6 6 9 0' stroke='%2337e0a6' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M7 13c3-6 6-6 9 0s6 6 9 0' stroke='%2337e0a6' stroke-opacity='.45' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="login" class="login" hidden>
+  <form id="login-form" class="login-card">
+    <div class="brand brand-lg"><span class="mark"></span>NXRLS Relay</div>
+    <p class="muted">SRTla-Bonding &amp; SRT-Server</p>
+    <label for="pw">Passwort</label>
+    <input id="pw" type="password" autocomplete="current-password" required autofocus>
+    <button type="submit" class="btn primary wide">Anmelden</button>
+    <p id="login-error" class="error" hidden></p>
+  </form>
+</section>
+
+<section id="app" hidden>
+  <header class="topbar">
+    <div class="brand"><span class="mark"></span>NXRLS Relay</div>
+    <div class="topbar-right">
+      <label class="switch" title="Keys anzeigen oder verdecken (z.&nbsp;B. bei Bildschirmfreigabe)">
+        <input type="checkbox" id="reveal"> <span>Keys anzeigen</span>
+      </label>
+      <button id="logout" class="btn ghost">Abmelden</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="toolbar">
+      <div>
+        <h1>Streams</h1>
+        <p class="muted" id="summary">–</p>
+      </div>
+      <form id="create-form" class="create">
+        <input id="create-name" placeholder="Name, z. B. Bulls Heimspiel" maxlength="60">
+        <button class="btn primary" type="submit">+ Neuer Stream</button>
+      </form>
+    </div>
+
+    <div id="streams" class="streams"></div>
+    <div id="empty" class="empty" hidden>
+      <p><strong>Noch kein Stream angelegt.</strong></p>
+      <p class="muted">Lege oben einen Stream an. Du bekommst dann die Links für Moblin, BELABOX, Kiloview und OBS.</p>
+    </div>
+  </main>
+
+  <footer class="foot muted">NXRLS Relay <span id="version"></span> · freie Software (MIT)</footer>
+</section>
+
+<template id="tpl-stream">
+  <article class="card">
+    <div class="card-head">
+      <div class="title">
+        <span class="dot"></span>
+        <h2 class="name"></h2>
+        <span class="badge"></span>
+      </div>
+      <div class="actions">
+        <button class="btn ghost sm" data-act="rename">Umbenennen</button>
+        <button class="btn ghost sm" data-act="kick">Trennen</button>
+        <button class="btn ghost sm" data-act="regen">Neue Keys</button>
+        <button class="btn danger sm" data-act="delete">Löschen</button>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric"><span class="k">Bitrate</span><span class="v" data-m="kbps">–</span></div>
+      <div class="metric"><span class="k">RTT</span><span class="v" data-m="rtt">–</span></div>
+      <div class="metric"><span class="k">Verluste/s</span><span class="v" data-m="loss">–</span></div>
+      <div class="metric"><span class="k">Verworfen</span><span class="v" data-m="drop">–</span></div>
+      <div class="metric"><span class="k">Latenz</span><span class="v" data-m="latency">–</span></div>
+      <div class="metric"><span class="k">Zuschauer</span><span class="v" data-m="players">–</span></div>
+    </div>
+
+    <div class="links-box" data-links hidden>
+      <h3>Bonding-Verbindungen</h3>
+      <div class="links" data-linklist></div>
+    </div>
+
+    <details class="urls">
+      <summary>Links &amp; Keys</summary>
+      <div class="url-grid" data-urls></div>
+    </details>
+  </article>
+</template>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
