@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NXRLS Relay</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111418'/><path d='M7 21c3-6 6-6 9 0s6 6 9 0' stroke='%2337e0a6' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M7 13c3-6 6-6 9 0s6 6 9 0' stroke='%2337e0a6' stroke-opacity='.45' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<meta name="theme-color" content="#050607">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <section id="login" class="login" hidden>
   <form id="login-form" class="login-card">
-    <div class="brand brand-lg"><span class="mark"></span>NXRLS Relay</div>
-    <p class="muted">SRTla-Bonding &amp; SRT-Server</p>
+    <img class="login-logo" src="assets/nexoralis-logo.png" alt="Nexoralis Media" width="220">
+    <p class="login-title">NXRLS Relay</p>
+    <p class="muted login-sub">SRTla-Bonding &amp; SRT-Server</p>
     <label for="pw">Passwort</label>
     <input id="pw" type="password" autocomplete="current-password" required autofocus>
     <button type="submit" class="btn primary wide">Anmelden</button>
@@ -22,7 +24,10 @@
 
 <section id="app" hidden>
   <header class="topbar">
-    <div class="brand"><span class="mark"></span>NXRLS Relay</div>
+    <div class="brand">
+      <img src="assets/nexoralis-n.png" alt="" class="brand-mark" width="26" height="28">
+      <span class="brand-text"><b>NXRLS Relay</b><small>Nexoralis Media</small></span>
+    </div>
     <div class="topbar-right">
       <label class="switch" title="Keys anzeigen oder verdecken (z.&nbsp;B. bei Bildschirmfreigabe)">
         <input type="checkbox" id="reveal"> <span>Keys anzeigen</span>
@@ -50,7 +55,7 @@
     </div>
   </main>
 
-  <footer class="foot muted">NXRLS Relay <span id="version"></span> · freie Software (MIT)</footer>
+  <footer class="foot muted">NXRLS Relay <span id="version"></span> · by Nexoralis Media · freie Software (MIT)</footer>
 </section>
 
 <template id="tpl-stream">
