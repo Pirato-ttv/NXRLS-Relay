@@ -61,8 +61,7 @@ show_access() {
 }
 
 password_value() {
-  local i
-  for i in $(seq 1 20); do
+  for _ in $(seq 1 20); do
     if compose exec -T relay cat /data/admin-password.txt 2>/dev/null; then return; fi
     sleep 1
   done

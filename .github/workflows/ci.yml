@@ -18,6 +18,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Shell-Skripte prüfen
+        shell: bash # with pipefail
+        run: |
+          shellcheck -f gcc install.sh relay.sh \
+            | sed -E 's/^([^:]+):([0-9]+):[0-9]+: (.*)$/::error file=\1,line=\2::\3/'
       - run: go vet ./...
       - run: go test -race ./...
 
@@ -31,7 +36,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck install.sh relay.sh
       - name: Docker entfernen, wie auf einem leeren Server
         run: |
           sudo systemctl stop docker docker.socket || true
