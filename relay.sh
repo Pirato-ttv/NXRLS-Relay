@@ -15,6 +15,13 @@ die() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 SUDO=""
 [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 
+ask() { # yes/no question, default yes; the auto installer answers with yes
+  [ "${RELAY_ASSUME_YES:-}" = 1 ] && return 0
+  local a
+  read -r -p "$1 [J/n] " a
+  case "${a:-j}" in [JjYy]*) return 0 ;; *) return 1 ;; esac
+}
+
 compose() { $SUDO docker compose "$@"; }
 
 envval() { # value from .env or default
@@ -28,11 +35,8 @@ need_docker() {
     return
   fi
   yellow "Docker (mit Compose) ist nicht installiert."
-  read -r -p "Jetzt über get.docker.com installieren? [J/n] " a
-  case "${a:-j}" in
-    [JjYy]*) curl -fsSL https://get.docker.com | $SUDO sh ;;
-    *) die "Ohne Docker geht es nicht. Abbruch." ;;
-  esac
+  ask "Jetzt über get.docker.com installieren?" || die "Ohne Docker geht es nicht. Abbruch."
+  curl -fsSL https://get.docker.com | $SUDO sh
 }
 
 show_access() {
@@ -68,16 +72,12 @@ password_value() {
 open_firewall() {
   command -v ufw >/dev/null 2>&1 || return 0
   $SUDO ufw status 2>/dev/null | grep -q "Status: active" || return 0
-  read -r -p "Die Firewall (ufw) ist aktiv. Ports jetzt freigeben? [J/n] " a
-  case "${a:-j}" in
-    [JjYy]*)
-      $SUDO ufw allow "$(envval RELAY_SRTLA_PORT 5000)/udp"
-      $SUDO ufw allow "$(envval RELAY_SRT_PUBLISH_PORT 4001)/udp"
-      $SUDO ufw allow "$(envval RELAY_SRT_PLAY_PORT 4000)/udp"
-      $SUDO ufw allow "$(envval RELAY_HTTP_PORT 3000)/tcp"
-      $SUDO ufw allow "$(envval RELAY_STATS_PORT 8080)/tcp"
-      ;;
-  esac
+  ask "Die Firewall (ufw) ist aktiv. Ports jetzt freigeben?" || return 0
+  $SUDO ufw allow "$(envval RELAY_SRTLA_PORT 5000)/udp"
+  $SUDO ufw allow "$(envval RELAY_SRT_PUBLISH_PORT 4001)/udp"
+  $SUDO ufw allow "$(envval RELAY_SRT_PLAY_PORT 4000)/udp"
+  $SUDO ufw allow "$(envval RELAY_HTTP_PORT 3000)/tcp"
+  $SUDO ufw allow "$(envval RELAY_STATS_PORT 8080)/tcp"
 }
 
 case "${1:-}" in

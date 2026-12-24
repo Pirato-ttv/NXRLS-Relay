@@ -19,15 +19,25 @@ Gebaut für IRL- und Außen-Livestreams: Moblin oder BELABOX schicken das Bild �
 
 ## Schnellstart (Ubuntu / Debian)
 
+Auf einem leeren Server (Ubuntu 24.04 oder 26.04) genügt eine Zeile:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Pirato-ttv/NXRLS-Relay/main/install.sh | sudo bash
+```
+
+Der Installer richtet Git und Docker ein, falls sie fehlen, lädt NXRLS Relay nach `/opt/nxrls-relay`, startet es und zeigt dir die Adresse der Weboberfläche sowie das Passwort an. Ist die Firewall `ufw` aktiv, gibt er die nötigen Ports frei. Rufst du ihn noch einmal auf, aktualisiert er die vorhandene Installation. Streams, Keys und Passwort bleiben erhalten.
+
+Danach geht alles von überall mit `sudo nxrls-relay`, zum Beispiel `sudo nxrls-relay update`.
+
+**Von Hand:**
+
 ```bash
 git clone https://github.com/Pirato-ttv/NXRLS-Relay.git
 cd NXRLS-Relay
 ./relay.sh install
 ```
 
-Das Skript installiert bei Bedarf Docker, startet NXRLS Relay und zeigt dir die Adresse der Weboberfläche sowie das Passwort an.
-
-Weitere Befehle:
+Weitere Befehle (mit dem Auto-Installer `sudo nxrls-relay` statt `./relay.sh`):
 
 | Befehl | Wirkung |
 |---|---|

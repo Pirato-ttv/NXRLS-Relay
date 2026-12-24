@@ -21,9 +21,42 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
+  # runs the auto installer on real Ubuntu machines without Docker
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck install.sh relay.sh
+      - name: Docker entfernen, wie auf einem leeren Server
+        run: |
+          sudo systemctl stop docker docker.socket || true
+          pkgs=$(dpkg-query -W -f='${Package}\n' | grep -E '^(docker|containerd|moby|runc)' || true)
+          [ -z "$pkgs" ] || sudo apt-get purge -y -qq $pkgs
+          sudo rm -rf /usr/local/bin/docker-compose /usr/local/lib/docker /usr/libexec/docker
+          hash -r
+          ! command -v docker
+      - name: Installieren
+        run: |
+          git switch -C installer-test
+          cat install.sh | sudo NXRLS_REPO="file://$PWD" NXRLS_BRANCH=installer-test bash
+      - name: Oberfläche und Passwort prüfen
+        run: |
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:3000/healthz
+          test -n "$(sudo nxrls-relay password)"
+      - name: Zweiter Aufruf aktualisiert, Passwort bleibt
+        run: |
+          before=$(sudo nxrls-relay password)
+          cat install.sh | sudo bash
+          test "$before" = "$(sudo nxrls-relay password)"
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: [test, installer]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
