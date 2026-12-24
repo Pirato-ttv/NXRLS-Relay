@@ -1,6 +1,16 @@
-# NXRLS Relay 1.0.0 (Beta)
+# NXRLS Relay 1.0.1 (Beta)
 
-Erste öffentliche Version: SRTla-Bonding-Empfänger, SRT-Server und Weboberfläche in einem Programm. Frei für alle (MIT).
+SRTla-Bonding-Empfänger, SRT-Server und Weboberfläche in einem Programm. Frei für alle (MIT).
+
+## Neu in 1.0.1
+
+- **Sperre pro Stream:** Gesperrte Streams lassen sich weder löschen noch mit neuen Keys versehen
+- **NOALBS-Fix:** Mit dem Typ `SrtLiveServer` fehlten Pflichtfelder, dadurch hätte NOALBS den Stream für offline gehalten. Beide Typen (`SrtLiveServer` und `OpenIRL`) nutzen jetzt dieselbe Adresse, den fertigen Eintrag gibt es in der Oberfläche zum Kopieren
+- **Laufzeit pro Leitung** wird gegen die gerade schnellste Leitung gerechnet, diese steht bei +0 ms
+- **Neues Design** im Look von Nexoralis Media
+- **Handy-Ansicht:** Beschriftungen in den Kacheln brechen nicht mehr um
+
+Update auf dem Server: im Projektordner `./relay.sh update`. Streams und Keys bleiben erhalten.
 
 ## Funktionen
 
@@ -23,7 +33,7 @@ cd NXRLS-Relay
 ./relay.sh install
 ```
 
-Alternativ das Docker-Image `ghcr.io/pirato-ttv/nxrls-relay:v1.0.0-beta` oder eines der fertigen Programme unten (Linux x86, ARM64, ARM, z. B. Raspberry Pi).
+Alternativ das Docker-Image `ghcr.io/pirato-ttv/nxrls-relay:v1.0.1-beta` oder eines der fertigen Programme unten (Linux x86, ARM64, ARM, z. B. Raspberry Pi).
 
 ## Beta-Hinweis
 

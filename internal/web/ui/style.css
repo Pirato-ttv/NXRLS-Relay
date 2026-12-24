@@ -147,12 +147,16 @@ select { background: var(--bg); border: 1px solid var(--line); color: var(--text
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--grad-x);
   color: var(--accent-ink); font-weight: 700; padding: 10px 16px; border-radius: 10px; z-index: 20; }
 
+@media (max-width: 1000px) { .metrics { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 860px) {
-  .metrics { grid-template-columns: repeat(3, 1fr); }
   .url { grid-template-columns: minmax(0, 1fr) auto; } .url .lbl { grid-column: 1 / -1; }
   .link-row { grid-template-columns: minmax(0, 1fr) 80px 40px 70px; }
   .metric .v { font-size: 17px; } .metric { padding: 9px 10px; }
   .card { padding: 16px 14px; } .create { min-width: 0; width: 100%; } .link-row .bar { grid-column: 1 / -1; grid-row: 2; }
   .topbar { padding: 12px 16px; } .wrap { padding: 20px 16px; }
   .switch span { display: none; }
+}
+@media (max-width: 520px) {
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .metric .k { letter-spacing: .05em; }
 }

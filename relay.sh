@@ -50,7 +50,7 @@ show_access() {
   echo
   echo "  Freizugebende Ports:"
   echo "    $(envval RELAY_SRTLA_PORT 5000)/udp  SRTla (Moblin, BELABOX)"
-  echo "    $(envval RELAY_SRT_PUBLISH_PORT 4001)/udp  SRT senden (Kiloview)"
+  echo "    $(envval RELAY_SRT_PUBLISH_PORT 4001)/udp  SRT senden"
   echo "    $(envval RELAY_SRT_PLAY_PORT 4000)/udp  SRT abspielen (OBS)"
   echo "    ${port}/tcp  Weboberfläche"
   echo "    $(envval RELAY_STATS_PORT 8080)/tcp  NOALBS-Statistik"
