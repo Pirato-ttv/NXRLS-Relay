@@ -68,12 +68,22 @@
   });
   $("#logout").addEventListener("click", async () => { await api("POST", "/api/logout").catch(() => {}); showLogin(); });
 
-  // ---------- reveal keys ----------
-  const reveal = $("#reveal");
-  reveal.checked = localStorage.getItem("reveal") === "1";
-  const applyReveal = () => document.body.classList.toggle("revealed", reveal.checked);
-  reveal.addEventListener("change", () => { try { localStorage.setItem("reveal", reveal.checked ? "1" : "0"); } catch {} applyReveal(); });
-  applyReveal();
+  // ---------- reveal keys (per stream, remembered in this browser) ----------
+  const revealKey = (id) => "reveal:" + id;
+  function initReveal(node, id) {
+    const box = $("[data-reveal]", node);
+    try { box.checked = localStorage.getItem(revealKey(id)) === "1"; } catch {}
+    const apply = () => node.classList.toggle("revealed", box.checked);
+    box.addEventListener("change", () => {
+      apply();
+      try {
+        if (box.checked) localStorage.setItem(revealKey(id), "1");
+        else localStorage.removeItem(revealKey(id));
+      } catch {}
+    });
+    apply();
+  }
+  try { localStorage.removeItem("reveal"); } catch {} // old switch for all streams
 
   // ---------- create ----------
   $("#create-form").addEventListener("submit", async (e) => {
@@ -106,6 +116,7 @@
       const b = e.target.closest("button[data-act]");
       if (b) action(b.dataset.act, node.dataset.id);
     });
+    initReveal(node, s.id);
     $("#streams").appendChild(node);
     const card = { node, urlKey: "" };
     state.cards.set(s.id, card);

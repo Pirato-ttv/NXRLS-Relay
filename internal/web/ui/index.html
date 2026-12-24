@@ -29,9 +29,6 @@
       <span class="brand-text"><b>NXRLS Relay</b><small>Nexoralis Media</small></span>
     </div>
     <div class="topbar-right">
-      <label class="switch" title="Keys anzeigen oder verdecken (z.&nbsp;B. bei Bildschirmfreigabe)">
-        <input type="checkbox" id="reveal"> <span>Keys anzeigen</span>
-      </label>
       <button id="logout" class="btn ghost">Abmelden</button>
     </div>
   </header>
@@ -91,6 +88,9 @@
 
     <details class="urls">
       <summary>Links &amp; Keys</summary>
+      <label class="switch" title="Keys dieses Streams anzeigen oder verdecken (z.&nbsp;B. bei Bildschirmfreigabe)">
+        <input type="checkbox" data-reveal> <span>Keys anzeigen</span>
+      </label>
       <div class="url-grid" data-urls></div>
     </details>
   </article>
