@@ -1,16 +1,14 @@
-# NXRLS Relay 1.0.0
+# NXRLS Relay 1.0.1
 
 SRTla-Bonding-Empfänger, SRT-Server und Weboberfläche in einem Programm. Frei für alle (MIT).
 
-## Neu seit der Beta
+## Neu in 1.0.1
 
-- **Sperre pro Stream:** Gesperrte Streams lassen sich weder löschen noch mit neuen Keys versehen
-- **NOALBS-Fix:** Mit dem Typ `SrtLiveServer` fehlten Pflichtfelder, dadurch hätte NOALBS den Stream für offline gehalten. Beide Typen (`SrtLiveServer` und `OpenIRL`) nutzen jetzt dieselbe Adresse, den fertigen Eintrag gibt es in der Oberfläche zum Kopieren
-- **Laufzeit pro Leitung** wird gegen die gerade schnellste Leitung gerechnet, diese steht bei +0 ms
-- **Neues Design** im Look von Nexoralis Media
-- **Handy-Ansicht:** Beschriftungen in den Kacheln brechen nicht mehr um
+- **Auto-Installer:** Auf einem leeren Server mit Ubuntu 24.04 oder 26.04 genügt eine Zeile. Git und Docker werden bei Bedarf mit eingerichtet
+- **Kurzbefehl `nxrls-relay`:** Nach dem Auto-Installer geht alles aus jedem Ordner, z. B. `sudo nxrls-relay update`
+- **Keys anzeigen** gibt es jetzt pro Stream unter „Links & Keys“ statt einmal für alle. Nach dem Update sind zunächst alle Keys verdeckt
 
-Update auf dem Server: im Projektordner `./relay.sh update`. Streams und Keys bleiben erhalten.
+Update auf dem Server: `sudo nxrls-relay update` oder im Projektordner `./relay.sh update`. Streams und Keys bleiben erhalten.
 
 ## Funktionen
 
@@ -28,12 +26,10 @@ Update auf dem Server: im Projektordner `./relay.sh update`. Streams und Keys bl
 ## Installation
 
 ```bash
-git clone https://github.com/Pirato-ttv/NXRLS-Relay.git
-cd NXRLS-Relay
-./relay.sh install
+curl -fsSL https://raw.githubusercontent.com/Pirato-ttv/NXRLS-Relay/main/install.sh | sudo bash
 ```
 
-Alternativ das Docker-Image `ghcr.io/pirato-ttv/nxrls-relay:v1.0.0` oder eines der fertigen Programme unten (Linux x86, ARM64, ARM, z. B. Raspberry Pi).
+Alternativ das Docker-Image `ghcr.io/pirato-ttv/nxrls-relay:v1.0.1` oder eines der fertigen Programme unten (Linux x86, ARM64, ARM, z. B. Raspberry Pi).
 
 ## Getestet
 
