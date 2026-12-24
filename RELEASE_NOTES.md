@@ -1,12 +1,11 @@
-# NXRLS Relay 1.0.1
+# NXRLS Relay 1.0.2
 
 SRTla-Bonding-Empfänger, SRT-Server und Weboberfläche in einem Programm. Frei für alle (MIT).
 
-## Neu in 1.0.1
+## Neu in 1.0.2
 
-- **Auto-Installer:** Auf einem leeren Server mit Ubuntu 24.04 oder 26.04 genügt eine Zeile. Git und Docker werden bei Bedarf mit eingerichtet
-- **Kurzbefehl `nxrls-relay`:** Nach dem Auto-Installer geht alles aus jedem Ordner, z. B. `sudo nxrls-relay update`
-- **Keys anzeigen** gibt es jetzt pro Stream unter „Links & Keys“ statt einmal für alle. Nach dem Update sind zunächst alle Keys verdeckt
+- **Funklöcher bis 8 Sekunden:** Das Relay trennt eine stille Verbindung erst nach 8 statt 2 Sekunden. Nach einem kurzen Funkloch läuft der Stream auf derselben Verbindung weiter
+- **Schneller wieder da:** Startet der Sender die Verbindung von derselben Adresse neu, wird er sofort angenommen. Bisher konnte ihn seine alte Verbindung kurz blockieren. Das gilt auch für Player wie OBS
 
 Update auf dem Server: `sudo nxrls-relay update` oder im Projektordner `./relay.sh update`. Streams und Keys bleiben erhalten.
 
@@ -29,7 +28,7 @@ Update auf dem Server: `sudo nxrls-relay update` oder im Projektordner `./relay.
 curl -fsSL https://raw.githubusercontent.com/Pirato-ttv/NXRLS-Relay/main/install.sh | sudo bash
 ```
 
-Alternativ das Docker-Image `ghcr.io/pirato-ttv/nxrls-relay:v1.0.1` oder eines der fertigen Programme unten (Linux x86, ARM64, ARM, z. B. Raspberry Pi).
+Alternativ das Docker-Image `ghcr.io/pirato-ttv/nxrls-relay:v1.0.2` oder eines der fertigen Programme unten (Linux x86, ARM64, ARM, z. B. Raspberry Pi).
 
 ## Getestet
 

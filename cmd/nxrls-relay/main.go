@@ -25,7 +25,7 @@ import (
 )
 
 // version is set at build time (-X main.version=…); this is the fallback
-var version = "1.0.1"
+var version = "1.0.2"
 
 func env(key, def string) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
