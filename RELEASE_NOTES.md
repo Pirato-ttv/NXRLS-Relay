@@ -12,8 +12,8 @@ Update auf dem Server: `sudo nxrls-relay update` oder im Projektordner `./relay.
 
 ## Funktionen
 
-- **SRTla-Bonding** für Moblin, BELABOX und IRL Pro (eigene Neuimplementierung)
-- **SRT senden und abspielen** mit getrennten Keys (`live_…` / `play_…`), z. B. für Kiloview und OBS
+- **SRTla-Bonding** für Moblin und BELABOX (eigene Neuimplementierung)
+- **SRT senden und abspielen** mit getrennten Keys (`live_…` / `play_…`), z. B. für SRT-Encoder und OBS
 - **Laufzeitausgleich:** Langsamere Leitungen (Mobilfunk neben WLAN) werden nicht mehr durch falsche Verlustmeldungen ausgebremst. Im Test lag die Verteilung bei 77/23 statt 94/6, ohne fehlende Pakete
 - **Weboberfläche** mit Login, Live-Werten und Auslastung jeder Bonding-Leitung inkl. Laufzeit
 - **„Fehlend“-Anzeige** für echte Bildfehler statt aufgeblähter „Verworfen“-Zahlen

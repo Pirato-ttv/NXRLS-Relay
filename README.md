@@ -2,9 +2,9 @@
 
 **SRTla-Bonding-Empfänger, SRT-Server und Weboberfläche in einem Programm.** Frei für alle (MIT-Lizenz).
 
-Gebaut für IRL- und Außen-Livestreams: Moblin oder BELABOX schicken das Bild über mehrere Mobilfunkverbindungen gleichzeitig, NXRLS Relay setzt es wieder zusammen und gibt es als SRT an OBS, vMix & Co. weiter. Geräte wie Kiloview-Encoder senden direkt per SRT.
+Gebaut für IRL- und Außen-Livestreams: Moblin oder BELABOX schicken das Bild über mehrere Mobilfunkverbindungen gleichzeitig, NXRLS Relay setzt es wieder zusammen und gibt es als SRT an OBS, vMix & Co. weiter. SRT-Encoder senden direkt per SRT.
 
-- **SRTla-Bonding** für Moblin, BELABOX, IRL Pro. Eigene Neuimplementierung, getestet mit dem Original-Sender von BELABOX.
+- **SRTla-Bonding** für Moblin und BELABOX. Eigene Neuimplementierung, getestet mit dem Original-Sender von BELABOX.
 - **Laufzeitausgleich:** Langsamere Leitungen (z. B. Mobilfunk neben WLAN) werden nicht mehr durch falsche Verlustmeldungen ausgebremst. Mehr dazu unten.
 - **SRT senden und abspielen** mit getrennten Keys (`live_…` zum Senden, `play_…` zum Abspielen)
 - **Weboberfläche** mit Login. Streams anlegen, Links mit einem Klick kopieren, Live-Werte (Bitrate, RTT, Verluste) und **Auslastung jeder einzelnen Bonding-Verbindung**
@@ -54,7 +54,7 @@ Einstellungen stehen in `.env` (Vorlage: `.env.example`). Danach `./relay.sh res
 | Port | Protokoll | Wofür |
 |---|---|---|
 | 5000 | UDP | SRTla, Moblin, BELABOX |
-| 4001 | UDP | SRT senden, Kiloview, OBS, Larix |
+| 4001 | UDP | SRT senden, OBS, Larix |
 | 4000 | UDP | SRT abspielen, OBS, vMix |
 | 3000 | TCP | Weboberfläche |
 | 8080 | TCP | NOALBS-Statistik |
@@ -75,7 +75,7 @@ Danach Bonding in Moblin einschalten. Als Latenz sind 2000 ms oder mehr empfehle
 
 **BELABOX:** Als Empfänger einen eigenen Server eintragen: Adresse = Server-IP, Port = `5000`, Stream-ID = dein `live_…`-Key.
 
-**Kiloview und andere SRT-Encoder:** SRT im Modus *Caller*, Adresse = Server-IP, Port = `4001`, Stream-ID = dein `live_…`-Key. Bei Geräten mit einem einzigen URL-Feld den Link **SRT senden** verwenden.
+**SRT-Encoder:** SRT im Modus *Caller*, Adresse = Server-IP, Port = `4001`, Stream-ID = dein `live_…`-Key. Bei Geräten mit einem einzigen URL-Feld den Link **SRT senden** verwenden.
 
 **OBS:** Quelle *Medienquelle* hinzufügen, *Lokale Datei* abwählen, bei *Eingabe* den Link **SRT abspielen** eintragen (`srt://…:4000?streamid=play_…`), Eingabeformat `mpegts`.
 
@@ -133,7 +133,7 @@ Fertige Programme für Linux (x86 und ARM, z. B. Raspberry Pi) gibt es bei jedem
 Moblin / BELABOX ──SIM 1──┐
                  ──SIM 2──┼──► SRTla :5000 ──► SRT-Server ──► :4000 ──► OBS / vMix
                  ──SIM 3──┘                        ▲
-Kiloview ─────────── SRT :4001 ────────────────────┘          :8080 ──► NOALBS
+SRT-Encoder ──────── SRT :4001 ────────────────────┘          :8080 ──► NOALBS
 ```
 
 Der Sender verteilt die Pakete eines SRT-Streams auf mehrere Verbindungen. NXRLS Relay sammelt sie ein, gibt sie als einen Stream an den eingebauten SRT-Server weiter und schickt Bestätigungen über alle Verbindungen zurück. So erkennt der Sender, welche Leitung gerade gut läuft, und verteilt die Last selbst neu. Fällt eine Leitung aus, läuft der Stream über die übrigen weiter. Kommt sie zurück, wird sie automatisch wieder eingebunden.

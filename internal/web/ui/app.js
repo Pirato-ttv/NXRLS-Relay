@@ -101,8 +101,8 @@
   function urlRows(s) {
     const p = state.config.ports, h = host();
     return [
-      ["SRTla", "Moblin · BELABOX · IRL Pro", `srtla://${h}:${p.srtla}?streamid=`, s.publish_key, true, true],
-      ["SRT senden", "Kiloview · OBS · Larix", `srt://${h}:${p.srt_publish}?streamid=`, s.publish_key, true],
+      ["SRTla", "Moblin · BELABOX", `srtla://${h}:${p.srtla}?streamid=`, s.publish_key, true, true],
+      ["SRT senden", "OBS · Larix", `srt://${h}:${p.srt_publish}?streamid=`, s.publish_key, true],
       ["Stream-ID senden", "für Geräte mit eigenem Feld", "", s.publish_key, true],
       ["SRT abspielen", "OBS Medienquelle · vMix", `srt://${h}:${p.srt_play}?streamid=`, s.play_key, true],
       ["NOALBS Stats", "Typ „SrtLiveServer“, Publisher „live“", `http://${h}:${p.stats}/stats/`, s.play_key, true],

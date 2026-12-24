@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +23,10 @@ type Config struct {
 	Latency     time.Duration // minimum receive latency, the sender may ask for more
 	Logger      *slog.Logger
 }
+
+// peerIdleTimeout is how long a connection may stay silent before it is
+// dropped. The gosrt default of 2 s would end a stream on every short radio gap.
+const peerIdleTimeout = 8 * time.Second
 
 // Relay accepts publishers and players.
 type Relay struct {
@@ -81,6 +86,7 @@ func New(cfg Config, st *store.Store) *Relay {
 
 func (r *Relay) srtConfig() srt.Config {
 	c := srt.DefaultConfig()
+	c.PeerIdleTimeout = peerIdleTimeout
 	if r.cfg.Latency > 0 {
 		c.ReceiverLatency = r.cfg.Latency
 		c.PeerLatency = r.cfg.Latency
@@ -159,7 +165,7 @@ func (r *Relay) handlePublish(req srt.ConnRequest) {
 		req.Reject(srt.REJ_UNSECURE)
 		return
 	}
-	if r.isDuplicate(st.ID, req.RemoteAddr().String()) {
+	if r.isDuplicate(st.ID, req) {
 		// A handshake retransmission that arrived late, typically over a slow
 		// bonding link, after the connection was already set up. Answering
 		// it would replace the running connection, so it is ignored.
@@ -226,7 +232,7 @@ func (r *Relay) handlePlay(req srt.ConnRequest) {
 	remote := req.RemoteAddr().String()
 	s.mu.Lock()
 	for _, p := range s.players {
-		if p.RemoteAddr().String() == remote {
+		if p.RemoteAddr().String() == remote && sameSocket(req, p) {
 			s.mu.Unlock()
 			return // late duplicate handshake of a running player
 		}
@@ -250,16 +256,33 @@ func (r *Relay) handlePlay(req srt.ConnRequest) {
 	r.log.Info("player disconnected", "stream", st.Name, "reason", errString(err))
 }
 
-// isDuplicate reports whether a publish request comes from the address that
-// is already publishing this stream and that is still delivering data.
-func (r *Relay) isDuplicate(streamID, remote string) bool {
+// isDuplicate reports whether a publish request is a repeated handshake of the
+// connection that is already publishing this stream and still delivering data.
+// A sender that starts over from the same address (e.g. behind a bonding group
+// that stayed up) uses a new socket ID and is let in right away.
+func (r *Relay) isDuplicate(streamID string, req srt.ConnRequest) bool {
 	r.mu.Lock()
 	s := r.sessions[streamID]
 	r.mu.Unlock()
-	if s == nil || s.remote != remote {
+	if s == nil || s.remote != req.RemoteAddr().String() || !sameSocket(req, s.conn) {
 		return false
 	}
 	return time.Since(s.lastData()) < 3*time.Second
+}
+
+// sameSocket reports whether a request was sent by the SRT socket at the other
+// end of conn. gosrt does not export the socket ID of a request, so it is read
+// by reflection; if a later version renames the field, the address alone decides.
+func sameSocket(req srt.ConnRequest, conn srt.Conn) bool {
+	v := reflect.Indirect(reflect.ValueOf(req))
+	if v.Kind() != reflect.Struct {
+		return true
+	}
+	id := v.FieldByName("socketId")
+	if !id.IsValid() || id.Kind() != reflect.Uint32 {
+		return true
+	}
+	return uint32(id.Uint()) == conn.PeerSocketId()
 }
 
 // lastData is when the publisher last delivered packets (sampled once per second).
